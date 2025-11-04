@@ -27,7 +27,7 @@ func main() {
 	<-quit
 
 	log.Println("🛑 Shutting down Hub Order Service...")
-	
+
 	// TODO: Graceful shutdown
 	// TODO: Close database connections
 	// TODO: Close Redis connections
@@ -38,4 +38,3 @@ func main() {
 	log.Println("👋 Hub Order Service stopped")
 	fmt.Println("Goodbye!")
 }
-
