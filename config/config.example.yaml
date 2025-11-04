@@ -1,0 +1,77 @@
+server:
+  grpc_port: 50055
+  http_port: 8085
+  timeout: 30s
+
+database:
+  host: localhost
+  port: 5435
+  database: hub_order_service_db
+  user: postgres
+  password: postgres
+  ssl_mode: disable
+  max_open_conns: 25
+  max_idle_conns: 5
+  conn_max_lifetime: 5m
+
+redis:
+  host: localhost
+  port: 6382
+  db: 0
+  password: ""
+  pool_size: 10
+  min_idle_conns: 5
+
+rabbitmq:
+  host: localhost
+  port: 5675
+  user: guest
+  password: guest
+  vhost: /
+  exchange: orders.exchange
+  queues:
+    submit: orders.submit
+    processing: orders.processing
+    settlement: orders.settlement
+    status: orders.status
+    dlq: orders.dlq
+    retry: orders.retry
+
+services:
+  market_data:
+    address: localhost:50054
+    timeout: 5s
+  account:
+    address: localhost:50056
+    timeout: 10s
+  user:
+    address: localhost:50051
+    timeout: 5s
+
+saga:
+  timeout: 120s
+  max_retries: 3
+  retry_intervals:
+    - 1s
+    - 2s
+    - 4s
+
+idempotency:
+  ttl: 24h
+  cache_enabled: true
+
+logging:
+  level: info
+  format: json
+  output: stdout
+
+metrics:
+  enabled: true
+  port: 9090
+  path: /metrics
+
+tracing:
+  enabled: false
+  endpoint: localhost:4318
+  service_name: hub-order-service
+

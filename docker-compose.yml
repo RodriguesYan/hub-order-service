@@ -1,0 +1,140 @@
+version: '3.8'
+
+services:
+  # Order Service
+  order-service:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: hub-order-service
+    ports:
+      - "50055:50055"  # gRPC
+      - "8085:8085"    # HTTP (if needed)
+    environment:
+      # Server
+      - GRPC_PORT=50055
+      - HTTP_PORT=8085
+      
+      # Database
+      - DB_HOST=postgres-order
+      - DB_PORT=5432
+      - DB_NAME=hub_order_service_db
+      - DB_USER=postgres
+      - DB_PASSWORD=postgres
+      - DB_SSL_MODE=disable
+      
+      # Redis
+      - REDIS_HOST=redis-order
+      - REDIS_PORT=6379
+      - REDIS_DB=0
+      - REDIS_PASSWORD=
+      
+      # RabbitMQ
+      - RABBITMQ_HOST=rabbitmq-order
+      - RABBITMQ_PORT=5672
+      - RABBITMQ_USER=guest
+      - RABBITMQ_PASSWORD=guest
+      
+      # External Services
+      - MARKET_DATA_SERVICE_ADDRESS=hub-market-data-service:50054
+      - ACCOUNT_SERVICE_ADDRESS=hub-account-service:50056
+      - USER_SERVICE_ADDRESS=hub-user-service:50051
+      
+      # Saga Configuration
+      - SAGA_TIMEOUT_SECONDS=120
+      - SAGA_MAX_RETRIES=3
+      
+      # Logging
+      - LOG_LEVEL=info
+      - LOG_FORMAT=json
+    depends_on:
+      postgres-order:
+        condition: service_healthy
+      redis-order:
+        condition: service_healthy
+      rabbitmq-order:
+        condition: service_healthy
+    networks:
+      - hub-network
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "nc", "-z", "localhost", "50055"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+
+  # PostgreSQL Database
+  postgres-order:
+    image: postgres:15-alpine
+    container_name: postgres-order
+    environment:
+      - POSTGRES_DB=hub_order_service_db
+      - POSTGRES_USER=postgres
+      - POSTGRES_PASSWORD=postgres
+    ports:
+      - "5435:5432"  # Different port to avoid conflicts
+    volumes:
+      - postgres-order-data:/var/lib/postgresql/data
+      - ./migrations:/docker-entrypoint-initdb.d
+    networks:
+      - hub-network
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Redis Cache
+  redis-order:
+    image: redis:7-alpine
+    container_name: redis-order
+    command: redis-server --appendonly yes
+    ports:
+      - "6382:6379"  # Different port to avoid conflicts
+    volumes:
+      - redis-order-data:/data
+    networks:
+      - hub-network
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # RabbitMQ Message Broker
+  rabbitmq-order:
+    image: rabbitmq:3.12-management-alpine
+    container_name: rabbitmq-order
+    environment:
+      - RABBITMQ_DEFAULT_USER=guest
+      - RABBITMQ_DEFAULT_PASS=guest
+    ports:
+      - "5675:5672"   # AMQP port (different to avoid conflicts)
+      - "15675:15672" # Management UI (different to avoid conflicts)
+    volumes:
+      - rabbitmq-order-data:/var/lib/rabbitmq
+    networks:
+      - hub-network
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "ping"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+
+networks:
+  hub-network:
+    name: hub-network
+    external: true
+
+volumes:
+  postgres-order-data:
+    name: postgres-order-data
+  redis-order-data:
+    name: redis-order-data
+  rabbitmq-order-data:
+    name: rabbitmq-order-data
+
